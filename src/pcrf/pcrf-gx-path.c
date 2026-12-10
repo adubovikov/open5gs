@@ -70,9 +70,14 @@ static int encode_pcc_rule_definition(
  * the example derivation in TS 29.213 Table 6.3.1. The PCC rule is taken
  * from the first candidate the subscriber has a rule for. CONTROL keeps
  * QCI 5, the default bearer used for IMS signalling.
+ *
+ * TEXT, MESSAGE, DATA and OTHER (real-time text, MSRP chat and file
+ * transfer for RCS, data channels) are non-GBR: QCI 8, 9 or 6, as
+ * TS 26.114 recommends for real-time text. A subscriber with no PCC rule
+ * for these QCIs gets them on the default bearer, see media_on_default().
  * Returns the number of candidates, or 0 for a media type not mapped.
  */
-#define MAX_NUM_OF_QOS_CANDIDATE 2
+#define MAX_NUM_OF_QOS_CANDIDATE 3
 static int qos_candidates_from_media_type(
         uint32_t media_type, uint8_t *qos_index)
 {
@@ -91,6 +96,33 @@ static int qos_candidates_from_media_type(
         qos_index[0] = OGS_QOS_INDEX_2;
         qos_index[1] = OGS_QOS_INDEX_1;
         return 2;
+    case OGS_DIAM_RX_MEDIA_TYPE_DATA:
+    case OGS_DIAM_RX_MEDIA_TYPE_TEXT:
+    case OGS_DIAM_RX_MEDIA_TYPE_MESSAGE:
+    case OGS_DIAM_RX_MEDIA_TYPE_OTHER:
+        qos_index[0] = OGS_QOS_INDEX_8;
+        qos_index[1] = OGS_QOS_INDEX_9;
+        qos_index[2] = OGS_QOS_INDEX_6;
+        return 3;
+    default:
+        return 0;
+    }
+}
+
+/*
+ * Non-GBR media that may use the default bearer when the subscriber has
+ * no PCC rule for them, instead of failing the whole AAR: without this an
+ * MSRP session (Media-Type MESSAGE) of an RCS chat gets
+ * REQUESTED_SERVICE_NOT_AUTHORIZED and the P-CSCF answers the INVITE 488.
+ */
+static int media_on_default(uint32_t media_type)
+{
+    switch (media_type) {
+    case OGS_DIAM_RX_MEDIA_TYPE_DATA:
+    case OGS_DIAM_RX_MEDIA_TYPE_TEXT:
+    case OGS_DIAM_RX_MEDIA_TYPE_MESSAGE:
+    case OGS_DIAM_RX_MEDIA_TYPE_OTHER:
+        return 1;
     default:
         return 0;
     }
@@ -1298,6 +1330,15 @@ int pcrf_gx_send_rar(
                 } else {
                     continue;
                 }
+            }
+
+            if (!db_pcc_rule &&
+                    media_on_default(media_component->media_type)) {
+                ogs_info("[%s:%s] No PCC Rule for [Media-Type:%d], "
+                        "using the default bearer",
+                        sess_data->imsi_bcd, sess_data->apn,
+                        media_component->media_type);
+                continue;
             }
 
             if (!db_pcc_rule) {

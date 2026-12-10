@@ -500,6 +500,9 @@ typedef struct ogs_qos_s {
 #define OGS_QOS_INDEX_1                                       1
 #define OGS_QOS_INDEX_2                                       2
 #define OGS_QOS_INDEX_5                                       5
+#define OGS_QOS_INDEX_6                                       6
+#define OGS_QOS_INDEX_8                                       8
+#define OGS_QOS_INDEX_9                                       9
     uint8_t         index;
 
     struct {
