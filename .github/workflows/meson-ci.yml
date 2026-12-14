@@ -1,5 +1,10 @@
 name: Meson Continuous Integration
-on: [push, pull_request]
+on:
+  # Releases and manual runs only: no runs on every push or pull request (Actions budget).
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
 
 jobs:
   macos-latest:
